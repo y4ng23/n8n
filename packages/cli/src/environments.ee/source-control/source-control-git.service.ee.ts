@@ -3,6 +3,7 @@ import type { User } from '@n8n/db';
 import { Service } from '@n8n/di';
 import { execSync } from 'child_process';
 import { UnexpectedError } from 'n8n-workflow';
+import { proxyFromEnv } from 'proxy-from-env';
 import path from 'path';
 import type {
 	CommitResult,
@@ -46,7 +47,7 @@ export class SourceControlGitService {
 		private readonly logger: Logger,
 		private readonly ownershipService: OwnershipService,
 		private readonly sourceControlPreferencesService: SourceControlPreferencesService,
-	) {}
+	) { }
 
 	/**
 	 * Run pre-checks before initialising git
@@ -124,7 +125,13 @@ export class SourceControlGitService {
 			const credentials = await this.sourceControlPreferencesService.getDecryptedHttpsCredentials();
 			const escapeShellArg = (arg: string) => `'${arg.replace(/'/g, "'\"'\"'")}'`;
 			const credentialScript = `!f() { echo username=${escapeShellArg(credentials.username)}; echo password=${escapeShellArg(credentials.password)}; }; f`;
-
+			const httpsProxy = proxyFromEnv.getProxyForUrl(preferences.repositoryUrl) ?? undefined;
+			if (httpsProxy) {
+				this.gitOptions.env = {
+					...this.gitOptions.env,
+					'http.proxy': httpsProxy,
+				};
+			}
 			const httpsGitOptions = {
 				...this.gitOptions,
 				config: [
