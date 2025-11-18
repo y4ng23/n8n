@@ -4,8 +4,13 @@ import {
 	NodeOperationError,
 } from 'n8n-workflow';
 
-import type { McpAuthenticationOption, McpServerTransport } from './types';
-import { connectMcpClient, getAllTools, getAuthHeaders, tryRefreshOAuth2Token } from './utils';
+import type { McpAuthenticationOption, McpServerTransport } from '../shared/types';
+import {
+	connectMcpClient,
+	getAllTools,
+	getAuthHeaders,
+	tryRefreshOAuth2Token,
+} from '../shared/utils';
 
 export async function getTools(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 	const authentication = this.getNodeParameter('authentication') as McpAuthenticationOption;

@@ -14,19 +14,17 @@ import {
 import { logWrapper } from '@utils/logWrapper';
 import { getConnectionHintNoticeField } from '@utils/sharedFields';
 
-import { transportSelect } from './descriptions';
 import { getTools } from './loadOptions';
-import type { McpServerTransport, McpAuthenticationOption, McpToolIncludeMode } from './types';
+import type { McpToolIncludeMode } from './types';
+import { createCallTool, getSelectedTools, McpToolkit, mcpToolToDynamicTool } from './utils';
+import { credentials, transportSelect } from '../shared/descriptions';
+import type { McpAuthenticationOption, McpServerTransport } from '../shared/types';
 import {
 	connectMcpClient,
-	createCallTool,
 	getAllTools,
 	getAuthHeaders,
-	getSelectedTools,
-	McpToolkit,
-	mcpToolToDynamicTool,
 	tryRefreshOAuth2Token,
-} from './utils';
+} from '../shared/utils';
 
 /**
  * Get node parameters for MCP client configuration
@@ -140,45 +138,7 @@ export class McpClientTool implements INodeType {
 		},
 		inputs: [],
 		outputs: [{ type: NodeConnectionTypes.AiTool, displayName: 'Tools' }],
-		credentials: [
-			{
-				// eslint-disable-next-line n8n-nodes-base/node-class-description-credentials-name-unsuffixed
-				name: 'httpBearerAuth',
-				required: true,
-				displayOptions: {
-					show: {
-						authentication: ['bearerAuth'],
-					},
-				},
-			},
-			{
-				name: 'httpHeaderAuth',
-				required: true,
-				displayOptions: {
-					show: {
-						authentication: ['headerAuth'],
-					},
-				},
-			},
-			{
-				name: 'httpMultipleHeadersAuth',
-				required: true,
-				displayOptions: {
-					show: {
-						authentication: ['multipleHeadersAuth'],
-					},
-				},
-			},
-			{
-				name: 'mcpOAuth2Api',
-				required: true,
-				displayOptions: {
-					show: {
-						authentication: ['mcpOAuth2Api'],
-					},
-				},
-			},
-		],
+		credentials,
 		properties: [
 			getConnectionHintNoticeField([NodeConnectionTypes.AiAgent]),
 			{
