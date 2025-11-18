@@ -1,13 +1,15 @@
 import { useRoute } from 'vue-router';
 import { createTestingPinia } from '@pinia/testing';
-import { createComponentRenderer } from '@/__tests__/render';
+import { mount } from '@vue/test-utils';
+import { defineComponent, h, nextTick } from 'vue';
 import type { MockedStore } from '@/__tests__/utils';
 import { mockedStore } from '@/__tests__/utils';
-import Telemetry from './Telemetry.vue';
+import { useTelemetryInitializer } from './useTelemetryInitializer';
 import { useRootStore } from '@n8n/stores/useRootStore';
 import { useSettingsStore } from '@/app/stores/settings.store';
 import { useUsersStore } from '@/features/settings/users/users.store';
 import { useTelemetry } from '@/app/composables/useTelemetry';
+import { useProjectsStore } from '@/features/collaboration/projects/projects.store';
 
 vi.mock('vue-router', () => {
 	const meta = {};
@@ -31,17 +33,21 @@ vi.mock('@/app/composables/useTelemetry', () => {
 	};
 });
 
-const renderComponent = createComponentRenderer(Telemetry, {
-	pinia: createTestingPinia(),
+const TestComponent = defineComponent({
+	setup() {
+		useTelemetryInitializer();
+		return () => h('div');
+	},
 });
 
 let route: ReturnType<typeof useRoute>;
 let rootStore: MockedStore<typeof useRootStore>;
 let settingsStore: MockedStore<typeof useSettingsStore>;
 let usersStore: MockedStore<typeof useUsersStore>;
+let projectsStore: MockedStore<typeof useProjectsStore>;
 let telemetryPlugin: ReturnType<typeof useTelemetry>;
 
-describe('Telemetry', () => {
+describe('useTelemetryInitializer', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 
@@ -49,11 +55,14 @@ describe('Telemetry', () => {
 		rootStore = mockedStore(useRootStore);
 		settingsStore = mockedStore(useSettingsStore);
 		usersStore = mockedStore(useUsersStore);
+		projectsStore = mockedStore(useProjectsStore);
 		telemetryPlugin = useTelemetry();
 	});
 
-	it('should not throw error when opened', async () => {
-		expect(() => renderComponent()).not.toThrow();
+	it('should not throw error when called', async () => {
+		expect(() =>
+			mount(TestComponent, { global: { plugins: [createTestingPinia()] } }),
+		).not.toThrow();
 	});
 
 	it('should initialize if telemetry is enabled in settings and not disabled on the route', async () => {
@@ -62,7 +71,12 @@ describe('Telemetry', () => {
 		};
 		usersStore.currentUserId = '123';
 		rootStore.instanceId = '456';
-		renderComponent();
+		rootStore.versionCli = '1.0.0';
+		projectsStore.personalProject = { id: '789' } as any;
+
+		mount(TestComponent, { global: { plugins: [createTestingPinia()] } });
+
+		await nextTick();
 
 		expect(telemetryPlugin.init).toHaveBeenCalledWith(
 			{
@@ -71,6 +85,8 @@ describe('Telemetry', () => {
 			expect.objectContaining({
 				userId: '123',
 				instanceId: '456',
+				projectId: '789',
+				versionCli: '1.0.0',
 			}),
 		);
 	});
@@ -79,7 +95,9 @@ describe('Telemetry', () => {
 		settingsStore.telemetry = {
 			enabled: false,
 		};
-		renderComponent();
+		mount(TestComponent, { global: { plugins: [createTestingPinia()] } });
+
+		await nextTick();
 
 		expect(telemetryPlugin.init).not.toHaveBeenCalled();
 	});
@@ -91,37 +109,10 @@ describe('Telemetry', () => {
 		route.meta.telemetry = {
 			disabled: true,
 		};
-		renderComponent();
+		mount(TestComponent, { global: { plugins: [createTestingPinia()] } });
+
+		await nextTick();
 
 		expect(telemetryPlugin.init).not.toHaveBeenCalled();
-	});
-
-	it('should render the iframe with correct src', async () => {
-		settingsStore.telemetry = {
-			enabled: true,
-		};
-		usersStore.currentUserId = '123';
-		rootStore.instanceId = '456';
-		const { container } = renderComponent();
-
-		const iframe = container.querySelector('iframe');
-
-		expect(iframe).toBeInTheDocument();
-		expect(iframe).not.toBeVisible();
-		expect(iframe).toHaveAttribute('src', expect.stringContaining('userId=123'));
-		expect(iframe).toHaveAttribute('src', expect.stringContaining('instanceId=456'));
-	});
-
-	it('should not render the iframe if telemetry disabled', async () => {
-		settingsStore.telemetry = {
-			enabled: false,
-		};
-		usersStore.currentUserId = '123';
-		rootStore.instanceId = '456';
-		const { container } = renderComponent();
-
-		const iframe = container.querySelector('iframe');
-
-		expect(iframe).not.toBeInTheDocument();
 	});
 });
